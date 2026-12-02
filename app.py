@@ -66,10 +66,21 @@ def init_model():
 # Routes
 # =============================================================================
 
+@app.after_request
+def add_cors_headers(response):
+    """Enable CORS so mobile apps (Expo/React Native) and web clients can call the API."""
+    response.headers['Access-Control-Allow-Origin'] = '*'
+    response.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, X-Gemini-Key'
+    response.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+    return response
+
+
 @app.before_request
 def ensure_model_loaded():
     """Ensure model is loaded on serverless cold starts (e.g. Vercel)."""
     global model, class_names
+    if request.method == 'OPTIONS':
+        return ('', 204)
     if model is None:
         init_model()
 
@@ -87,67 +98,64 @@ def home():
     return render_template('index.html')
 
 
-@app.route('/predict', methods=['POST'])
+@app.route('/predict', methods=['POST', 'OPTIONS'])
 def predict_disease():
     """
-    Receive an uploaded leaf image and return disease prediction.
-
-    Returns JSON:
-        {
-            "success": true,
-            "predictions": [
-                {
-                    "class_name": "Tomato___Early_blight",
-                    "confidence": 92.3,
-                    "is_healthy": false,
-                    "plant_name": "Tomato",
-                    "disease_name": "Early blight"
-                },
-                ...
-            ],
-            "disease_info": {
-                "description": "...",
-                "prevention": ["..."]
-            },
-            "image_url": "/static/uploads/abc123.jpg"
-        }
+    Receive an uploaded leaf image (multipart form-data or JSON base64)
+    and return disease prediction.
     """
-    # Check if model is loaded
-    if model is None or class_names is None:
-        return jsonify({
-            'success': False,
-            'error': 'Model not loaded. Please train the model first by running: python train_model.py'
-        }), 503
+    if request.method == 'OPTIONS':
+        return ('', 204)
 
-    # Check if file is present in request
-    if 'file' not in request.files:
-        return jsonify({
-            'success': False,
-            'error': 'No file uploaded. Please select an image file.'
-        }), 400
+    img_bytes = None
+    ext = 'jpeg'
 
-    file = request.files['file']
+    # Support JSON base64 payload (ideal for React Native / mobile clients)
+    if request.is_json:
+        payload = request.get_json(silent=True) or {}
+        b64_input = payload.get('image_base64') or payload.get('image')
+        if not b64_input:
+            return jsonify({
+                'success': False,
+                'error': 'No image provided in JSON payload.'
+            }), 400
+        if ',' in b64_input and b64_input.startswith('data:'):
+            header, b64_input = b64_input.split(',', 1)
+            if 'png' in header.lower():
+                ext = 'png'
+        try:
+            img_bytes = base64.b64decode(b64_input)
+        except Exception:
+            return jsonify({
+                'success': False,
+                'error': 'Invalid base64 image data.'
+            }), 400
+    else:
+        # Support multipart/form-data upload
+        if 'file' not in request.files:
+            return jsonify({
+                'success': False,
+                'error': 'No file uploaded. Please select an image file.'
+            }), 400
 
-    # Check if filename is not empty
-    if file.filename == '' or file.filename is None:
-        return jsonify({
-            'success': False,
-            'error': 'No file selected. Please choose an image to upload.'
-        }), 400
+        file = request.files['file']
+        if file.filename == '' or file.filename is None:
+            return jsonify({
+                'success': False,
+                'error': 'No file selected. Please choose an image to upload.'
+            }), 400
 
-    # Check file extension
-    if not allowed_file(file.filename):
-        return jsonify({
-            'success': False,
-            'error': 'Invalid file type. Please upload a JPG, JPEG, or PNG image.'
-        }), 400
+        if not allowed_file(file.filename):
+            return jsonify({
+                'success': False,
+                'error': 'Invalid file type. Please upload a JPG, JPEG, or PNG image.'
+            }), 400
 
-    try:
-        # Read uploaded image bytes directly
+        ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else 'jpeg'
         img_bytes = file.read()
 
+    try:
         # Build base64 Data URL (serverless/Vercel compatible, no read-only disk errors)
-        ext = file.filename.rsplit('.', 1)[1].lower() if '.' in file.filename else 'jpeg'
         mime = 'image/png' if ext == 'png' else 'image/jpeg'
         b64_str = base64.b64encode(img_bytes).decode('utf-8')
         image_url = f"data:{mime};base64,{b64_str}"
@@ -161,7 +169,7 @@ def predict_disease():
         except Exception:
             pass  # Expected on serverless platforms (e.g. Vercel)
 
-        # Preprocess directly from bytes in memory
+        # Preprocess directly from bytes in memory (also validates image integrity)
         image_array = preprocess_image(img_bytes)
         if image_array is None:
             return jsonify({
@@ -187,6 +195,12 @@ def predict_disease():
             warning = None
         else:
             # Offline Fallback Engine: MobileNetV2 Neural Classifier
+            if model is None or class_names is None:
+                return jsonify({
+                    'success': False,
+                    'error': 'Neither Gemini Vision AI nor local fallback model could process this request.'
+                }), 503
+
             predictions = predict(model, image_array, class_names, top_k=3)
 
             if not predictions:

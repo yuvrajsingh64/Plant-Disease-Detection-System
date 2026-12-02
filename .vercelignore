@@ -1,0 +1,8 @@
+mobile/
+dataset/
+README.md
+*.md
+train_model.py
+download_dataset.py
+models/confusion_matrix.png
+models/training_history.png

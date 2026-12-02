@@ -11,6 +11,8 @@ import os
 import io
 import json
 import base64
+import urllib.request
+import urllib.error
 import numpy as np
 from typing import Optional, Union, Dict, Any, List
 from PIL import Image
@@ -74,7 +76,7 @@ def predict_with_gemini(img_bytes: bytes, api_key: str = None) -> Optional[dict]
     and detects specific fungal, bacterial, viral, or pest conditions.
     """
     key = api_key or DEFAULT_GEMINI_KEY
-    if not key or not HAS_REQUESTS:
+    if not key:
         return None
 
     b64_image = base64.b64encode(img_bytes).decode('utf-8')
@@ -102,15 +104,29 @@ def predict_with_gemini(img_bytes: bytes, api_key: str = None) -> Optional[dict]
     for model_name in GEMINI_MODELS:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent?key={key}"
         try:
-            r = requests.post(url, json=payload, headers=headers, timeout=18)
-            if r.status_code == 200:
-                resp_json = r.json()
-                text = resp_json['candidates'][0]['content']['parts'][0]['text']
-                data = json.loads(text)
-                data['engine'] = f"Google {model_name} Vision AI"
-                return data
+            if HAS_REQUESTS:
+                r = requests.post(url, json=payload, headers=headers, timeout=18)
+                if r.status_code == 200:
+                    resp_json = r.json()
+                    text = resp_json['candidates'][0]['content']['parts'][0]['text']
+                    data = json.loads(text)
+                    data['engine'] = f"Google {model_name} Vision AI"
+                    return data
+                else:
+                    print(f"[INFO] Gemini {model_name} returned status {r.status_code}")
             else:
-                print(f"[INFO] Gemini {model_name} returned status {r.status_code}")
+                req = urllib.request.Request(
+                    url,
+                    data=json.dumps(payload).encode('utf-8'),
+                    headers=headers,
+                    method='POST'
+                )
+                with urllib.request.urlopen(req, timeout=18) as resp:
+                    resp_json = json.loads(resp.read().decode('utf-8'))
+                    text = resp_json['candidates'][0]['content']['parts'][0]['text']
+                    data = json.loads(text)
+                    data['engine'] = f"Google {model_name} Vision AI"
+                    return data
         except Exception as e:
             print(f"[INFO] Gemini {model_name} call note: {e}")
             continue
