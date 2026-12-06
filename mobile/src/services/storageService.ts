@@ -4,7 +4,7 @@ import { AppSettings, ScanHistoryItem } from '../types';
 const HISTORY_KEY = '@plantcare_scan_history_v1';
 const SETTINGS_KEY = '@plantcare_settings_v1';
 
-export const DEFAULT_BACKEND_URL = 'https://plant-disease-detection-three-blush.vercel.app';
+export const DEFAULT_BACKEND_URL = 'https://plant-disease-detection-system-xi.vercel.app';
 
 export const DEFAULT_SETTINGS: AppSettings = {
   backendUrl: DEFAULT_BACKEND_URL,
