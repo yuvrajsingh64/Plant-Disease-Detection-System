@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   Modal,
   Platform,
   ScrollView,
@@ -193,14 +194,30 @@ export const ScanScreen: React.FC<Props> = ({
               </View>
             </View>
 
-            <TouchableOpacity
-              style={styles.modeChip}
-              onPress={onOpenSettings}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="sparkles" size={13} color={COLORS.accentSoft} />
-              <Text style={styles.modeChipText}>{modeLabel}</Text>
-            </TouchableOpacity>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {Platform.OS === 'web' && (
+                <TouchableOpacity
+                  style={styles.modeChip}
+                  onPress={() =>
+                    Linking.openURL(
+                      'https://github.com/yuvrajsingh64/Plant-Disease-Detection-System/raw/main/PlantCare-AI.apk'
+                    )
+                  }
+                  activeOpacity={0.8}
+                >
+                  <Ionicons name="download-outline" size={13} color={COLORS.accentSoft} />
+                  <Text style={styles.modeChipText}>APK</Text>
+                </TouchableOpacity>
+              )}
+              <TouchableOpacity
+                style={styles.modeChip}
+                onPress={onOpenSettings}
+                activeOpacity={0.8}
+              >
+                <Ionicons name="sparkles" size={13} color={COLORS.accentSoft} />
+                <Text style={styles.modeChipText}>{modeLabel}</Text>
+              </TouchableOpacity>
+            </View>
           </View>
 
           {/* Stats Strip */}

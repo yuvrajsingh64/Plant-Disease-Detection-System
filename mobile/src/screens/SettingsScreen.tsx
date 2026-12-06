@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  Linking,
   ScrollView,
   StyleSheet,
   Text,
@@ -225,6 +226,30 @@ export const SettingsScreen: React.FC<Props> = ({
         <Text style={styles.archItem}>• Primary AI: Google Gemini Vision (Multi-Crop)</Text>
         <Text style={styles.archItem}>• Fallback AI: MobileNetV2 TFLite CNN (Offline)</Text>
         <Text style={styles.archItem}>• Backend API: Python Flask Serverless (Vercel)</Text>
+        <TouchableOpacity
+          style={{
+            marginTop: 8,
+            backgroundColor: 'rgba(255,255,255,0.16)',
+            paddingVertical: 10,
+            paddingHorizontal: 14,
+            borderRadius: RADIUS.pill,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 6,
+          }}
+          onPress={() =>
+            Linking.openURL(
+              'https://github.com/yuvrajsingh64/Plant-Disease-Detection-System/raw/main/PlantCare-AI.apk'
+            )
+          }
+          activeOpacity={0.85}
+        >
+          <Ionicons name="logo-android" size={16} color={COLORS.accentSoft} />
+          <Text style={{ color: COLORS.white, fontSize: 13, fontWeight: '700' }}>
+            Download Android APK (PlantCare-AI.apk)
+          </Text>
+        </TouchableOpacity>
       </View>
     </ScrollView>
   );
