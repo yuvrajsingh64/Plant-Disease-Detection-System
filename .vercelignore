@@ -2,6 +2,8 @@ mobile/
 dataset/
 README.md
 *.md
+*.apk
+*.pptx
 train_model.py
 download_dataset.py
 models/confusion_matrix.png
